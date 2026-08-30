@@ -295,7 +295,33 @@
     border-radius:10px;
     box-shadow:0 0 24px rgba(157,78,221,.35), inset 0 0 40px rgba(0,255,240,.05);
     touch-action:none;
+    -webkit-touch-callout:none;
   }
+
+  /* ======= JOYSTICK VIRTUAL (móvil) ======= */
+  #joystickBase, #joystickStick{
+    position:absolute;
+    border-radius:50%;
+    pointer-events:none;
+    opacity:0;
+    transition:opacity .12s ease;
+    z-index:15;
+  }
+  #joystickBase{
+    width:96px; height:96px;
+    margin-left:-48px; margin-top:-48px;
+    border:2px solid rgba(0,255,240,.55);
+    background:rgba(0,255,240,.06);
+    box-shadow:0 0 14px rgba(0,255,240,.3);
+  }
+  #joystickStick{
+    width:44px; height:44px;
+    margin-left:-22px; margin-top:-22px;
+    background:rgba(0,255,240,.35);
+    border:2px solid var(--cyan);
+    box-shadow:0 0 12px rgba(0,255,240,.6);
+  }
+  #joystickBase.show, #joystickStick.show{ opacity:1; }
 
   #magnetButton{
     position:absolute;
@@ -453,6 +479,8 @@
     <div style="position:relative; width:100%; height:100%;">
       <canvas id="gameCanvas"></canvas>
       <div id="levelToast"></div>
+      <div id="joystickBase"></div>
+      <div id="joystickStick"></div>
     </div>
     <button id="magnetButton" data-i18n="magnetBtn">IMÁN</button>
   </section>
@@ -657,6 +685,8 @@ const state = {
   level:1,
   sawSpeedMultiplier:1,
   keys:{ up:false, down:false, left:false, right:false },
+  touchDir:{ x:0, y:0 },   // dirección analógica del joystick virtual (móvil)
+  touchActive:false,
   magnetActive:false,
   elapsedSec:0,
   sawSpawnTimer:0,
@@ -762,16 +792,23 @@ function gameLoop(ts){
 function update(dt){
   state.elapsedSec += dt/60;
 
-  // --- Movimiento del jugador ---
-  let dx=0, dy=0;
-  if(state.keys.up) dy -= 1;
-  if(state.keys.down) dy += 1;
-  if(state.keys.left) dx -= 1;
-  if(state.keys.right) dx += 1;
-  if(dx!==0 || dy!==0){
-    const len = Math.hypot(dx,dy);
-    player.x += (dx/len)*player.speed*dt;
-    player.y += (dy/len)*player.speed*dt;
+  // --- Movimiento del jugador: joystick táctil (analógico) o teclado (digital) ---
+  const touchMag = Math.hypot(state.touchDir.x, state.touchDir.y);
+  if(state.touchActive && touchMag > 0.05){
+    const clamped = Math.min(1, touchMag);
+    player.x += (state.touchDir.x/touchMag)*player.speed*clamped*dt;
+    player.y += (state.touchDir.y/touchMag)*player.speed*clamped*dt;
+  } else {
+    let dx=0, dy=0;
+    if(state.keys.up) dy -= 1;
+    if(state.keys.down) dy += 1;
+    if(state.keys.left) dx -= 1;
+    if(state.keys.right) dx += 1;
+    if(dx!==0 || dy!==0){
+      const len = Math.hypot(dx,dy);
+      player.x += (dx/len)*player.speed*dt;
+      player.y += (dy/len)*player.speed*dt;
+    }
   }
   player.x = Math.max(player.r, Math.min(state.width-player.r, player.x));
   player.y = Math.max(player.r, Math.min(state.height-player.r, player.y));
@@ -1195,9 +1232,63 @@ function magnetRelease(e){
 magnetBtn.addEventListener('pointerdown', magnetPress);
 magnetBtn.addEventListener('pointerup', magnetRelease);
 magnetBtn.addEventListener('pointerleave', magnetRelease);
+magnetBtn.addEventListener('pointercancel', magnetRelease);
 
-// --- Redimensionado responsivo ---
-window.addEventListener('resize', ()=>{
+// --- Joystick virtual táctil para mover al personaje (dinámico: aparece donde toques) ---
+const joystickBase = document.getElementById('joystickBase');
+const joystickStick = document.getElementById('joystickStick');
+const JOYSTICK_RADIUS = 50;
+let joystickPointerId = null;
+let joystickOrigin = { x:0, y:0 };
+
+function joystickStart(e){
+  // Un solo dedo controla el joystick a la vez; el imán usa su propio botón/dedo.
+  if(joystickPointerId !== null) return;
+  e.preventDefault();
+  joystickPointerId = e.pointerId;
+  const rect = canvas.getBoundingClientRect();
+  joystickOrigin.x = e.clientX - rect.left;
+  joystickOrigin.y = e.clientY - rect.top;
+  joystickBase.style.left = joystickOrigin.x + 'px';
+  joystickBase.style.top = joystickOrigin.y + 'px';
+  joystickStick.style.left = joystickOrigin.x + 'px';
+  joystickStick.style.top = joystickOrigin.y + 'px';
+  joystickBase.classList.add('show');
+  joystickStick.classList.add('show');
+  state.touchActive = true;
+  try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
+}
+function joystickMove(e){
+  if(e.pointerId !== joystickPointerId) return;
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const px = e.clientX - rect.left, py = e.clientY - rect.top;
+  let ddx = px - joystickOrigin.x, ddy = py - joystickOrigin.y;
+  const dist = Math.hypot(ddx, ddy);
+  const clampedDist = Math.min(dist, JOYSTICK_RADIUS);
+  const angle = Math.atan2(ddy, ddx);
+  const stickX = joystickOrigin.x + Math.cos(angle)*clampedDist;
+  const stickY = joystickOrigin.y + Math.sin(angle)*clampedDist;
+  joystickStick.style.left = stickX + 'px';
+  joystickStick.style.top = stickY + 'px';
+  state.touchDir.x = (clampedDist/JOYSTICK_RADIUS) * Math.cos(angle);
+  state.touchDir.y = (clampedDist/JOYSTICK_RADIUS) * Math.sin(angle);
+}
+function joystickEnd(e){
+  if(e.pointerId !== joystickPointerId) return;
+  joystickPointerId = null;
+  state.touchActive = false;
+  state.touchDir.x = 0; state.touchDir.y = 0;
+  joystickBase.classList.remove('show');
+  joystickStick.classList.remove('show');
+}
+canvas.addEventListener('pointerdown', joystickStart);
+canvas.addEventListener('pointermove', joystickMove);
+canvas.addEventListener('pointerup', joystickEnd);
+canvas.addEventListener('pointercancel', joystickEnd);
+
+// --- Redimensionado responsivo (incluye cambios de orientación en móvil) ---
+function handleViewportChange(){
   if(document.getElementById('gameScreen').classList.contains('hidden')) return;
   const oldW = state.width, oldH = state.height;
   resizeCanvas();
@@ -1206,7 +1297,9 @@ window.addEventListener('resize', ()=>{
   coins.forEach(c=>{ c.x*=sx; c.y*=sy; });
   saws.forEach(s=>{ s.x*=sx; s.y*=sy; });
   if(powerup){ powerup.x*=sx; powerup.y*=sy; }
-});
+}
+window.addEventListener('resize', handleViewportChange);
+window.addEventListener('orientationchange', ()=>{ setTimeout(handleViewportChange, 200); });
 
 /* ---------- Inicialización ---------- */
 applyLanguage('es');
