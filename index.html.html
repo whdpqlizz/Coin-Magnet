@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Imán de Monedas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  /* ======= TOKENS DE DISEÑO — Neón Arcade / Cyberpunk ======= */
+  :root{
+    --bg-0:#05020e;
+    --bg-1:#0c0524;
+    --grid-line: rgba(0,255,240,0.06);
+    --cyan:#00fff0;
+    --magenta:#ff2ee0;
+    --yellow:#ffe94a;
+    --red:#ff2d55;
+    --purple:#9d4edd;
+    --white-shield:#e8fbff;
+    --text:#eafcff;
+    --text-dim:#8ea3c9;
+    --font-display:'Press Start 2P', cursive;
+    --font-body:'Orbitron', sans-serif;
+  }
+
+  *{ box-sizing:border-box; }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 50% 20%, #1a0a3d 0%, var(--bg-0) 60%);
+    color:var(--text);
+    font-family:var(--font-body);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;
+  }
+
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size:40px 40px;
+    mask-image: radial-gradient(ellipse at center, black 40%, transparent 80%);
+    pointer-events:none;
+  }
+
+  #app{
+    position:relative;
+    width:min(920px, 96vw);
+    height:min(620px, 94vh);
+  }
+
+  .screen{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    gap:24px;
+    transition:opacity .25s ease;
+  }
+  .screen.hidden{ display:none; }
+
+  .logo{
+    font-family:var(--font-display);
+    font-size:clamp(20px, 4vw, 34px);
+    color:var(--cyan);
+    text-shadow:0 0 6px var(--cyan), 0 0 22px rgba(0,255,240,.6);
+    letter-spacing:2px;
+    text-align:center;
+    animation:flicker 3.2s infinite ease-in-out;
+  }
+  @keyframes flicker{
+    0%,100%{ opacity:1; }
+    92%{ opacity:1; }
+    94%{ opacity:.55; }
+    96%{ opacity:1; }
+  }
+
+  .menu-buttons{ display:flex; flex-direction:column; gap:14px; align-items:center; }
+
+  .btn{
+    font-family:var(--font-body);
+    font-weight:700;
+    letter-spacing:1px;
+    font-size:15px;
+    padding:14px 34px;
+    background:transparent;
+    color:var(--text);
+    border:2px solid var(--cyan);
+    border-radius:6px;
+    cursor:pointer;
+    box-shadow:0 0 8px rgba(0,255,240,.35), inset 0 0 8px rgba(0,255,240,.08);
+    transition:transform .12s ease, box-shadow .12s ease, background .12s ease;
+  }
+  .btn:hover{ transform:translateY(-2px); box-shadow:0 0 18px rgba(0,255,240,.7), inset 0 0 12px rgba(0,255,240,.15); }
+  .btn:active{ transform:translateY(0); }
+
+  .btn-primary{
+    border-color:var(--magenta);
+    color:var(--bg-0);
+    background:var(--magenta);
+    font-size:18px;
+    padding:16px 46px;
+    box-shadow:0 0 14px rgba(255,46,224,.6), 0 0 34px rgba(255,46,224,.25);
+  }
+  .btn-primary:hover{ box-shadow:0 0 22px rgba(255,46,224,.9), 0 0 48px rgba(255,46,224,.4); }
+
+  .btn-secondary{ border-color:var(--purple); box-shadow:0 0 8px rgba(157,78,221,.4); }
+  .btn-secondary:hover{ box-shadow:0 0 18px rgba(157,78,221,.75); }
+
+  .btn-tertiary{ border-color:var(--yellow); color:var(--yellow); box-shadow:0 0 8px rgba(255,233,74,.35); font-size:12px; padding:11px 26px; }
+  .btn-tertiary:hover{ box-shadow:0 0 16px rgba(255,233,74,.65); }
+
+  .btn-toggle.is-muted{ border-color:var(--red); color:var(--red); }
+
+  .icon-btn{
+    position:absolute; top:18px; right:18px;
+    width:44px; height:44px;
+    border-radius:50%;
+    border:2px solid var(--purple);
+    background:rgba(157,78,221,.08);
+    color:var(--purple);
+    font-size:20px;
+    cursor:pointer;
+    box-shadow:0 0 10px rgba(157,78,221,.4);
+    transition:transform .2s ease;
+  }
+  .icon-btn:hover{ transform:rotate(45deg); box-shadow:0 0 18px rgba(157,78,221,.7); }
+
+  /* ======= MODALES ======= */
+  .modal-overlay{
+    position:fixed; inset:0;
+    background:rgba(2,0,10,.78);
+    backdrop-filter:blur(3px);
+    display:flex; align-items:center; justify-content:center;
+    z-index:50;
+  }
+  .modal-overlay.hidden{ display:none; }
+
+  .modal{
+    width:min(460px, 90vw);
+    max-height:88vh;
+    overflow-y:auto;
+    background:linear-gradient(160deg, var(--bg-1), #150838);
+    border:2px solid var(--cyan);
+    border-radius:12px;
+    padding:28px 26px;
+    box-shadow:0 0 30px rgba(0,255,240,.25), 0 0 80px rgba(157,78,221,.15);
+    display:flex; flex-direction:column; gap:18px; align-items:center;
+    text-align:center;
+  }
+  .modal h2{
+    font-family:var(--font-display);
+    font-size:14px;
+    color:var(--magenta);
+    text-shadow:0 0 8px rgba(255,46,224,.7);
+    margin:0;
+  }
+
+  .settings-row{
+    width:100%;
+    display:flex; align-items:center; justify-content:space-between;
+    gap:14px;
+  }
+  .settings-row label{ font-size:12px; color:var(--text-dim); letter-spacing:.5px; }
+
+  select{
+    font-family:var(--font-body);
+    background:var(--bg-0);
+    color:var(--cyan);
+    border:1px solid var(--cyan);
+    border-radius:5px;
+    padding:8px 10px;
+    font-size:13px;
+    cursor:pointer;
+  }
+
+  .skin-grid{
+    display:grid; grid-template-columns:repeat(4, 1fr); gap:14px 10px;
+    width:100%;
+  }
+  .skin-option{ display:flex; flex-direction:column; align-items:center; gap:5px; }
+  .skin-swatch{
+    position:relative;
+    width:100%; aspect-ratio:1;
+    border-radius:50%;
+    border:3px solid transparent;
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    font-size:clamp(18px, 4.5vw, 26px);
+    box-shadow:0 0 10px currentColor;
+    transition:transform .15s ease, border-color .15s ease;
+  }
+  .skin-swatch:hover{ transform:scale(1.08); }
+  .skin-swatch.selected{ border-color:#fff; }
+  .skin-swatch.locked{
+    filter:grayscale(1) brightness(.45);
+    cursor:not-allowed;
+    box-shadow:none;
+  }
+  .skin-swatch.locked:hover{ transform:none; }
+  .lock-badge{
+    position:absolute; bottom:-4px; right:-4px;
+    background:var(--bg-0);
+    border:1px solid var(--text-dim);
+    border-radius:50%;
+    width:18px; height:18px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:10px;
+  }
+  .skin-req-label{
+    font-size:8.5px;
+    letter-spacing:.3px;
+    color:var(--text-dim);
+    min-height:11px;
+    text-align:center;
+  }
+  .skin-req-label.close{ color:var(--yellow); }
+
+  /* ======= CÓMO JUGAR ======= */
+  .howto-list{ display:flex; flex-direction:column; gap:14px; width:100%; text-align:left; }
+  .howto-item{
+    display:flex; align-items:center; gap:14px;
+    background:rgba(0,255,240,.05);
+    border:1px solid rgba(0,255,240,.2);
+    border-radius:8px;
+    padding:10px 12px;
+  }
+  .howto-icon{
+    flex:0 0 auto;
+    width:38px; height:38px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:20px;
+    border-radius:50%;
+    background:rgba(255,46,224,.12);
+    border:1px solid var(--magenta);
+  }
+  .howto-text{ font-size:12px; line-height:1.5; color:var(--text); }
+
+  /* ======= JUEGO ======= */
+  #gameScreen{ gap:10px; }
+  #hud{
+    width:100%;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:0 6px;
+    font-size:13px;
+  }
+  #hudLeft{ display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+  #hudRight{ display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+  #scoreDisplay{
+    font-family:var(--font-display);
+    font-size:16px;
+    color:var(--yellow);
+    text-shadow:0 0 8px rgba(255,233,74,.8);
+  }
+  #levelDisplay{
+    font-size:11px;
+    color:var(--purple);
+    letter-spacing:1px;
+    text-shadow:0 0 6px rgba(157,78,221,.7);
+  }
+  #magnetIndicator{
+    color:var(--text-dim);
+    letter-spacing:.5px;
+    transition:color .1s ease, text-shadow .1s ease;
+    font-size:11px;
+  }
+  #magnetIndicator.active{
+    color:var(--magenta);
+    text-shadow:0 0 10px rgba(255,46,224,.9);
+  }
+  #shieldIndicator{
+    font-size:11px;
+    color:var(--white-shield);
+    text-shadow:0 0 8px rgba(232,251,255,.9);
+    display:none;
+    letter-spacing:.5px;
+  }
+  #shieldIndicator.show{ display:block; }
+
+  #gameCanvas{
+    width:100%;
+    height:100%;
+    max-height:calc(100% - 54px);
+    background:radial-gradient(circle at 50% 50%, #0a0420, #030110 85%);
+    border:2px solid var(--purple);
+    border-radius:10px;
+    box-shadow:0 0 24px rgba(157,78,221,.35), inset 0 0 40px rgba(0,255,240,.05);
+    touch-action:none;
+  }
+
+  #magnetButton{
+    position:absolute;
+    bottom:22px; right:22px;
+    width:76px; height:76px;
+    border-radius:50%;
+    border:3px solid var(--magenta);
+    background:rgba(255,46,224,.12);
+    color:var(--magenta);
+    font-family:var(--font-display);
+    font-size:9px;
+    cursor:pointer;
+    box-shadow:0 0 16px rgba(255,46,224,.5);
+    z-index:10;
+  }
+  #magnetButton.pressed{ background:rgba(255,46,224,.4); box-shadow:0 0 30px rgba(255,46,224,.9); }
+
+  /* ======= TOAST DE NIVEL (no bloqueante) ======= */
+  #levelToast{
+    position:absolute;
+    top:14%;
+    left:50%;
+    transform:translate(-50%, -12px) scale(.85);
+    font-family:var(--font-display);
+    font-size:clamp(14px, 3vw, 22px);
+    color:var(--yellow);
+    text-shadow:0 0 10px rgba(255,233,74,.9), 0 0 28px rgba(255,46,224,.5);
+    background:rgba(5,2,14,.55);
+    border:2px solid var(--yellow);
+    border-radius:10px;
+    padding:12px 22px;
+    text-align:center;
+    opacity:0;
+    pointer-events:none;
+    z-index:20;
+    transition:opacity .25s ease, transform .25s ease;
+  }
+  #levelToast.show{
+    opacity:1;
+    transform:translate(-50%, 0) scale(1);
+  }
+  #levelToast .toast-sub{
+    display:block;
+    font-family:var(--font-body);
+    font-size:10px;
+    color:var(--cyan);
+    margin-top:6px;
+    letter-spacing:.5px;
+  }
+
+  #finalScoreValue{
+    font-family:var(--font-display);
+    font-size:26px;
+    color:var(--yellow);
+    text-shadow:0 0 10px rgba(255,233,74,.8);
+    margin:0;
+  }
+  .modal p[data-i18n="finalScore"]{ margin:0; color:var(--text-dim); font-size:12px; letter-spacing:1px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ======= MENÚ DE INICIO ======= -->
+  <section id="startMenu" class="screen">
+    <h1 class="logo" data-i18n="title">IMÁN DE MONEDAS</h1>
+    <div class="menu-buttons">
+      <button id="btnStart" class="btn btn-primary" data-i18n="start">Iniciar</button>
+      <button id="btnCustomize" class="btn btn-secondary" data-i18n="customize">Personalizar</button>
+      <button id="btnHowTo" class="btn btn-tertiary" data-i18n="howToPlay">Cómo Jugar</button>
+    </div>
+    <button id="btnSettings" class="icon-btn" title="Configuración">⚙</button>
+  </section>
+
+  <!-- ======= MODAL: CÓMO JUGAR ======= -->
+  <div id="howToModal" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 data-i18n="howToTitle">CÓMO JUGAR</h2>
+      <div class="howto-list">
+        <div class="howto-item">
+          <div class="howto-icon">🕹️</div>
+          <div class="howto-text" data-i18n="instrMove">Muévete con las flechas o WASD para esquivar y recolectar.</div>
+        </div>
+        <div class="howto-item">
+          <div class="howto-icon">🧲</div>
+          <div class="howto-text" data-i18n="instrMagnet">Mantén ESPACIO (o el botón imán) para atraer todas las monedas hacia ti.</div>
+        </div>
+        <div class="howto-item">
+          <div class="howto-icon">🟡</div>
+          <div class="howto-text" data-i18n="instrCoins">Cada 150 puntos subes de nivel: más velocidad y más sierras.</div>
+        </div>
+        <div class="howto-item">
+          <div class="howto-icon">⚠️</div>
+          <div class="howto-text" data-i18n="instrSaws">El imán también arrastra las sierras hacia ti. Tocarlas termina la partida.</div>
+        </div>
+        <div class="howto-item">
+          <div class="howto-icon">🛡️</div>
+          <div class="howto-text" data-i18n="instrShield">El ítem especial NO se deja atraer por el imán: camina hasta él para volverte inmune 5 segundos.</div>
+        </div>
+      </div>
+      <button class="btn" id="btnCloseHowTo" data-i18n="close">Cerrar</button>
+    </div>
+  </div>
+
+  <!-- ======= MODAL: PERSONALIZAR ======= -->
+  <div id="customizeModal" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 data-i18n="customizeTitle">PERSONALIZAR</h2>
+      <div id="skinOptions" class="skin-grid"></div>
+      <div id="unlockNotice" data-i18n="unlockHint">Sube de nivel o supera tu récord de puntos para desbloquear más amiguitos.</div>
+      <button class="btn" id="btnCloseCustomize" data-i18n="close">Cerrar</button>
+    </div>
+  </div>
+
+  <!-- ======= MODAL: CONFIGURACIÓN ======= -->
+  <div id="settingsModal" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 data-i18n="settingsTitle">CONFIGURACIÓN</h2>
+      <div class="settings-row">
+        <label data-i18n="music">Música</label>
+        <select id="musicSelect">
+          <option value="0" data-i18n="music1">Música 1</option>
+          <option value="1" data-i18n="music2">Música 2</option>
+          <option value="2" data-i18n="music3">Música 3</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <label data-i18n="sound">Sonido</label>
+        <button id="btnMute" class="btn btn-toggle" data-i18n="muteOff">Silenciar</button>
+      </div>
+      <div class="settings-row">
+        <label data-i18n="language">Idioma</label>
+        <select id="langSelect">
+          <option value="es">Español</option>
+          <option value="en">English</option>
+          <option value="pt">Português</option>
+        </select>
+      </div>
+      <button class="btn" id="btnCloseSettings" data-i18n="close">Cerrar</button>
+    </div>
+  </div>
+
+  <!-- ======= PANTALLA DE JUEGO ======= -->
+  <section id="gameScreen" class="screen hidden">
+    <div id="hud">
+      <div id="hudLeft">
+        <span id="scoreDisplay">0</span>
+        <span id="levelDisplay">NIVEL 1</span>
+      </div>
+      <div id="hudRight">
+        <span id="magnetIndicator" data-i18n="magnetHint">MANTÉN [ESPACIO]: IMÁN</span>
+        <span id="shieldIndicator">🛡️ 5.0s</span>
+      </div>
+    </div>
+    <div style="position:relative; width:100%; height:100%;">
+      <canvas id="gameCanvas"></canvas>
+      <div id="levelToast"></div>
+    </div>
+    <button id="magnetButton" data-i18n="magnetBtn">IMÁN</button>
+  </section>
+
+  <!-- ======= GAME OVER ======= -->
+  <div id="gameOverScreen" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 data-i18n="gameOver">FIN DEL JUEGO</h2>
+      <p data-i18n="finalScore">Puntuación final</p>
+      <p id="finalScoreValue">0</p>
+      <div class="menu-buttons">
+        <button id="btnRestart" class="btn btn-primary" data-i18n="restart">Reiniciar</button>
+        <button id="btnMainMenu" class="btn" data-i18n="mainMenu">Menú Principal</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* =========================================================================
+   IMÁN DE MONEDAS — Juego arcade 2D (Canvas + Web Audio, sin dependencias)
+   Estructura: 1) i18n  2) Audio  3) Estado  4) Entidades  5) Bucle  6) UI
+   ========================================================================= */
+
+/* ---------- 1) INTERNACIONALIZACIÓN ---------- */
+const I18N = {
+  es:{
+    title:"IMÁN DE MONEDAS", start:"Iniciar", customize:"Personalizar", howToPlay:"Cómo Jugar",
+    howToTitle:"CÓMO JUGAR",
+    instrMove:"Muévete con las flechas o WASD para esquivar y recolectar.",
+    instrMagnet:"Mantén ESPACIO (o el botón imán) para atraer todas las monedas hacia ti.",
+    instrCoins:"Cada 150 puntos subes de nivel: más velocidad y más sierras.",
+    instrSaws:"El imán también arrastra las sierras hacia ti. Tocarlas termina la partida.",
+    instrShield:"El ítem especial NO se deja atraer por el imán: camina hasta él para volverte inmune 5 segundos.",
+    customizeTitle:"PERSONALIZAR", close:"Cerrar",
+    unlockHint:"Sube de nivel o supera tu récord de puntos para desbloquear más amiguitos.",
+    reqLevel:"Nv {cur}/{req}", reqScore:"{cur}/{req} pts",
+    settingsTitle:"CONFIGURACIÓN", music:"Música", music1:"Música 1", music2:"Música 2", music3:"Música 3",
+    sound:"Sonido", muteOn:"Activar sonido", muteOff:"Silenciar",
+    language:"Idioma", magnetHint:"MANTÉN [ESPACIO]: IMÁN", magnetBtn:"IMÁN",
+    levelLabel:"NIVEL ", levelToastMain:"¡NIVEL {n}!", newSkinUnlocked:"¡Nuevo amiguito desbloqueado!",
+    shieldLabel:"🛡️ ",
+    gameOver:"FIN DEL JUEGO", finalScore:"Puntuación final",
+    restart:"Reiniciar", mainMenu:"Menú Principal", scorePrefix:"PUNTOS "
+  },
+  en:{
+    title:"COIN MAGNET", start:"Start", customize:"Customize", howToPlay:"How to Play",
+    howToTitle:"HOW TO PLAY",
+    instrMove:"Move with arrow keys or WASD to dodge and collect.",
+    instrMagnet:"Hold SPACE (or the magnet button) to pull all coins toward you.",
+    instrCoins:"Every 150 points you level up: more speed and more saws.",
+    instrSaws:"The magnet also drags the saws toward you. Touching them ends the run.",
+    instrShield:"The special item is NOT pulled by the magnet: walk to it to become immune for 5 seconds.",
+    customizeTitle:"CUSTOMIZE", close:"Close",
+    unlockHint:"Level up or beat your score record to unlock more buddies.",
+    reqLevel:"Lv {cur}/{req}", reqScore:"{cur}/{req} pts",
+    settingsTitle:"SETTINGS", music:"Music", music1:"Track 1", music2:"Track 2", music3:"Track 3",
+    sound:"Sound", muteOn:"Unmute", muteOff:"Mute",
+    language:"Language", magnetHint:"HOLD [SPACE]: MAGNET", magnetBtn:"MAGNET",
+    levelLabel:"LEVEL ", levelToastMain:"LEVEL {n}!", newSkinUnlocked:"New buddy unlocked!",
+    shieldLabel:"🛡️ ",
+    gameOver:"GAME OVER", finalScore:"Final score",
+    restart:"Restart", mainMenu:"Main Menu", scorePrefix:"SCORE "
+  },
+  pt:{
+    title:"ÍMÃ DE MOEDAS", start:"Iniciar", customize:"Personalizar", howToPlay:"Como Jogar",
+    howToTitle:"COMO JOGAR",
+    instrMove:"Mova-se com as setas ou WASD para desviar e coletar.",
+    instrMagnet:"Segure ESPAÇO (ou o botão ímã) para atrair todas as moedas até você.",
+    instrCoins:"A cada 150 pontos você sobe de nível: mais velocidade e mais serras.",
+    instrSaws:"O ímã também arrasta as serras até você. Tocá-las encerra a partida.",
+    instrShield:"O item especial NÃO é atraído pelo ímã: caminhe até ele para ficar imune por 5 segundos.",
+    customizeTitle:"PERSONALIZAR", close:"Fechar",
+    unlockHint:"Suba de nível ou supere seu recorde de pontos para desbloquear mais amiguinhos.",
+    reqLevel:"Nv {cur}/{req}", reqScore:"{cur}/{req} pts",
+    settingsTitle:"CONFIGURAÇÕES", music:"Música", music1:"Faixa 1", music2:"Faixa 2", music3:"Faixa 3",
+    sound:"Som", muteOn:"Ativar som", muteOff:"Silenciar",
+    language:"Idioma", magnetHint:"SEGURE [ESPAÇO]: ÍMÃ", magnetBtn:"ÍMÃ",
+    levelLabel:"NÍVEL ", levelToastMain:"NÍVEL {n}!", newSkinUnlocked:"Novo amiguinho desbloqueado!",
+    shieldLabel:"🛡️ ",
+    gameOver:"FIM DE JOGO", finalScore:"Pontuação final",
+    restart:"Reiniciar", mainMenu:"Menu Principal", scorePrefix:"PONTOS "
+  }
+};
+let currentLang = 'es';
+
+function applyLanguage(lang){
+  currentLang = lang;
+  const dict = I18N[lang];
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const key = el.getAttribute('data-i18n');
+    if(dict[key]) el.textContent = dict[key];
+  });
+  updateMuteButtonLabel();
+  updateScoreDisplay();
+  updateLevelDisplay();
+  renderSkinOptions();
+}
+
+/* ---------- 2) AUDIO SINTÉTICO (Web Audio API) ---------- */
+const AudioEngine = (()=>{
+  let ctx = null;
+  let masterGain = null;
+  let muted = false;
+  let musicTimer = null;
+  let currentTrack = 0;
+
+  const TRACKS = [
+    { notes:[523,659,784,659, 587,698,880,698], step:0.16, wave:'square',   gain:0.05 },
+    { notes:[196,247,294,247, 220,262,330,262], step:0.30, wave:'triangle', gain:0.07 },
+    { notes:[130,130,196,130, 146,146,220,146], step:0.20, wave:'sawtooth', gain:0.04 }
+  ];
+
+  function ensureContext(){
+    if(!ctx){
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = ctx.createGain();
+      masterGain.gain.value = muted ? 0 : 1;
+      masterGain.connect(ctx.destination);
+    }
+    if(ctx.state === 'suspended') ctx.resume();
+  }
+
+  function playTone(freq, duration, wave, peakGain, delaySec=0){
+    if(!ctx) return;
+    const t0 = ctx.currentTime + delaySec;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(peakGain, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(t0); osc.stop(t0 + duration + 0.02);
+  }
+
+  function scheduleMusicLoop(){
+    stopMusicLoop();
+    const track = TRACKS[currentTrack];
+    let i = 0;
+    musicTimer = setInterval(()=>{
+      playTone(track.notes[i % track.notes.length], track.step*0.9, track.wave, track.gain);
+      i++;
+    }, track.step*1000);
+  }
+  function stopMusicLoop(){ if(musicTimer){ clearInterval(musicTimer); musicTimer=null; } }
+
+  return {
+    start(){ ensureContext(); scheduleMusicLoop(); },
+    setTrack(idx){ currentTrack = idx; if(musicTimer) scheduleMusicLoop(); },
+    stopAll(){ stopMusicLoop(); },
+    toggleMute(){
+      muted = !muted;
+      if(masterGain) masterGain.gain.value = muted ? 0 : 1;
+      return muted;
+    },
+    isMuted(){ return muted; },
+    sfxCoin(){ ensureContext(); playTone(1046, 0.12, 'square', 0.09); playTone(1568, 0.1, 'square', 0.07, 0.05); },
+    sfxMagnetOn(){ ensureContext(); playTone(220, 0.18, 'sawtooth', 0.06); },
+    sfxLevelUp(){ ensureContext(); [523,659,784,1046].forEach((f,idx)=>playTone(f,0.22,'square',0.08,idx*0.09)); },
+    sfxShield(){ ensureContext(); [660,880,1174,1568].forEach((f,idx)=>playTone(f,0.16,'triangle',0.08,idx*0.06)); },
+    sfxGameOver(){ ensureContext(); [392,330,262,196].forEach((f,idx)=>playTone(f,0.35,'triangle',0.09,idx*0.15)); }
+  };
+})();
+
+/* ---------- 3) ESTADO GLOBAL ---------- */
+const canvas = document.getElementById('gameCanvas');
+const ctx2d = canvas.getContext('2d');
+
+// Skins tipo "animalito": cara emoji + color de aura + requisito de desbloqueo.
+// El requisito puede ser por NIVEL alcanzado o por PUNTUACIÓN récord acumulada en la sesión.
+const SKINS = [
+  { emoji:'🐶', color:'#ffe94a', reqType:'level', reqValue:1 },   // Perrito — desde el inicio
+  { emoji:'🐱', color:'#8ea3c9', reqType:'level', reqValue:1 },   // Gatito — desde el inicio
+  { emoji:'🐷', color:'#ff8fd6', reqType:'level', reqValue:5 },   // Cerdito — Nivel 5
+  { emoji:'🐰', color:'#00fff0', reqType:'score', reqValue:600 }, // Conejito — récord de 600 pts
+  { emoji:'🦊', color:'#ff8a3d', reqType:'level', reqValue:10 },  // Zorrito — Nivel 10
+  { emoji:'🐼', color:'#c9c9c9', reqType:'score', reqValue:1200 },// Pandita — récord de 1200 pts
+  { emoji:'🦉', color:'#4a8bff', reqType:'level', reqValue:15 },  // Buhito — Nivel 15
+  { emoji:'🐲', color:'#ff2d55', reqType:'score', reqValue:2000 } // Dragoncito — récord de 2000 pts (el más difícil)
+];
+let selectedSkin = 0;
+let unlockedMaxLevel = 1;   // nivel más alto alcanzado en la sesión (persiste entre partidas)
+let sessionBestScore = 0;   // mejor puntuación acumulada en la sesión (persiste entre partidas)
+
+function isSkinUnlocked(skin){
+  return skin.reqType === 'level' ? unlockedMaxLevel >= skin.reqValue : sessionBestScore >= skin.reqValue;
+}
+function skinReqLabel(skin){
+  const dict = I18N[currentLang];
+  if(skin.reqType === 'level'){
+    return dict.reqLevel.replace('{cur}', Math.min(unlockedMaxLevel, skin.reqValue)).replace('{req}', skin.reqValue);
+  }
+  return dict.reqScore.replace('{cur}', Math.min(sessionBestScore, skin.reqValue)).replace('{req}', skin.reqValue);
+}
+
+const state = {
+  running:false,
+  score:0,
+  level:1,
+  sawSpeedMultiplier:1,
+  keys:{ up:false, down:false, left:false, right:false },
+  magnetActive:false,
+  elapsedSec:0,
+  sawSpawnTimer:0,
+  shieldActive:false,
+  shieldTimer:0,
+  powerupTimer:0,
+  width:900, height:560
+};
+
+const player = { x:450, y:280, r:15, speed:4.4 };
+let coins = [];
+let saws = [];
+let powerup = null; // ítem especial de escudo — nulo cuando no hay ninguno en pantalla
+
+const COIN_COUNT = 12;
+const SAW_COUNT_START = 3;
+const SAW_COUNT_MAX = 8;
+const COIN_PULL_SPEED = 9;
+const SAW_PULL_SPEED = 6.4;
+const SAW_BASE_SPEED = 2.1;
+const LEVEL_STEP = 150;        // puntos exactos requeridos por nivel
+const SHIELD_DURATION = 5;     // segundos de inmunidad
+const POWERUP_INTERVAL = 15;   // segundos entre apariciones del súper poder
+const POWERUP_LIFETIME = 9;    // segundos que dura visible antes de desaparecer si no se recoge
+
+function levelThreshold(level){ return LEVEL_STEP * level; }
+
+/* ---------- 4) ENTIDADES ---------- */
+function resizeCanvas(){
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width;
+  canvas.height = rect.height;
+  state.width = canvas.width;
+  state.height = canvas.height;
+}
+
+function randRange(min, max){ return min + Math.random()*(max-min); }
+
+function spawnCoin(){
+  return {
+    x: randRange(30, state.width-30),
+    y: randRange(30, state.height-30),
+    r: 8,
+    pulse: Math.random()*Math.PI*2
+  };
+}
+
+function spawnSaw(){
+  const angle = Math.random()*Math.PI*2;
+  return {
+    x: randRange(60, state.width-60),
+    y: randRange(60, state.height-60),
+    r: 16,
+    dirx: Math.cos(angle),
+    diry: Math.sin(angle),
+    rotation:0
+  };
+}
+
+function spawnPowerup(){
+  return {
+    x: randRange(40, state.width-40),
+    y: randRange(40, state.height-40),
+    r: 13,
+    pulse: 0,
+    life: 0
+  };
+}
+
+function resetGame(){
+  resizeCanvas();
+  player.x = state.width/2;
+  player.y = state.height/2;
+  state.score = 0;
+  state.level = 1;
+  state.sawSpeedMultiplier = 1;
+  state.elapsedSec = 0;
+  state.sawSpawnTimer = 0;
+  state.magnetActive = false;
+  state.shieldActive = false;
+  state.shieldTimer = 0;
+  state.powerupTimer = 0;
+  coins = Array.from({length:COIN_COUNT}, spawnCoin);
+  saws = Array.from({length:SAW_COUNT_START}, spawnSaw);
+  powerup = null;
+  updateScoreDisplay();
+  updateLevelDisplay();
+  updateShieldDisplay();
+}
+
+/* ---------- 5) BUCLE DE JUEGO ---------- */
+let lastTime = 0;
+function gameLoop(ts){
+  if(!state.running) return;
+  const dt = Math.min(32, ts - lastTime) / 16.67;
+  lastTime = ts;
+
+  update(dt);
+  draw();
+  if(state.running) requestAnimationFrame(gameLoop);
+}
+
+function update(dt){
+  state.elapsedSec += dt/60;
+
+  // --- Movimiento del jugador ---
+  let dx=0, dy=0;
+  if(state.keys.up) dy -= 1;
+  if(state.keys.down) dy += 1;
+  if(state.keys.left) dx -= 1;
+  if(state.keys.right) dx += 1;
+  if(dx!==0 || dy!==0){
+    const len = Math.hypot(dx,dy);
+    player.x += (dx/len)*player.speed*dt;
+    player.y += (dy/len)*player.speed*dt;
+  }
+  player.x = Math.max(player.r, Math.min(state.width-player.r, player.x));
+  player.y = Math.max(player.r, Math.min(state.height-player.r, player.y));
+
+  // --- Escudo activo: cuenta regresiva ---
+  if(state.shieldActive){
+    state.shieldTimer -= dt/60;
+    if(state.shieldTimer <= 0){
+      state.shieldActive = false;
+      state.shieldTimer = 0;
+    }
+    updateShieldDisplay();
+  }
+
+  // --- Monedas: atraídas SOLO si el imán está activo ---
+  for(const c of coins){
+    c.pulse += 0.08*dt;
+    if(state.magnetActive){
+      const ddx = player.x-c.x, ddy = player.y-c.y;
+      const dist = Math.hypot(ddx,ddy) || 1;
+      c.x += (ddx/dist)*COIN_PULL_SPEED*dt;
+      c.y += (ddy/dist)*COIN_PULL_SPEED*dt;
+    }
+  }
+
+  // --- Recolección de monedas ---
+  for(let i=coins.length-1; i>=0; i--){
+    const c = coins[i];
+    if(Math.hypot(player.x-c.x, player.y-c.y) < player.r + c.r){
+      state.score += 10;
+      sessionBestScore = Math.max(sessionBestScore, state.score);
+      AudioEngine.sfxCoin();
+      coins[i] = spawnCoin();
+      updateScoreDisplay();
+    }
+  }
+
+  // --- Nivel automático cada LEVEL_STEP puntos exactos (sin pausar el juego) ---
+  while(state.score >= levelThreshold(state.level)){
+    handleLevelUp();
+  }
+
+  // --- Súper poder: aparece periódicamente, NO es atraído por el imán ---
+  if(powerup){
+    powerup.pulse += 0.1*dt;
+    powerup.life += dt/60;
+    if(powerup.life > POWERUP_LIFETIME){
+      powerup = null; // desaparece si no se recoge a tiempo
+      state.powerupTimer = 0;
+    } else if(Math.hypot(player.x-powerup.x, player.y-powerup.y) < player.r + powerup.r){
+      state.shieldActive = true;
+      state.shieldTimer = SHIELD_DURATION;
+      AudioEngine.sfxShield();
+      powerup = null;
+      state.powerupTimer = 0;
+      updateShieldDisplay();
+    }
+  } else {
+    state.powerupTimer += dt/60;
+    if(state.powerupTimer >= POWERUP_INTERVAL){
+      powerup = spawnPowerup();
+      state.powerupTimer = 0;
+    }
+  }
+
+  // --- Sierras: rebote normal, o atracción violenta si el imán está activo ---
+  for(const s of saws){
+    s.rotation += 0.15*dt;
+    if(state.magnetActive){
+      const ddx = player.x-s.x, ddy = player.y-s.y;
+      const dist = Math.hypot(ddx,ddy) || 1;
+      const pull = SAW_PULL_SPEED * state.sawSpeedMultiplier;
+      s.x += (ddx/dist)*pull*dt;
+      s.y += (ddy/dist)*pull*dt;
+    } else {
+      const speed = SAW_BASE_SPEED * state.sawSpeedMultiplier;
+      s.x += s.dirx*speed*dt; s.y += s.diry*speed*dt;
+      if(s.x < s.r || s.x > state.width-s.r) s.dirx *= -1;
+      if(s.y < s.r || s.y > state.height-s.r) s.diry *= -1;
+      s.x = Math.max(s.r, Math.min(state.width-s.r, s.x));
+      s.y = Math.max(s.r, Math.min(state.height-s.r, s.y));
+    }
+    // --- Colisión letal (el escudo la anula) ---
+    if(!state.shieldActive && Math.hypot(player.x-s.x, player.y-s.y) < player.r + s.r - 3){
+      endGame();
+      return;
+    }
+  }
+
+  // --- Dificultad progresiva adicional: más sierras con el tiempo ---
+  state.sawSpawnTimer += dt/60;
+  if(state.sawSpawnTimer > 12 && saws.length < SAW_COUNT_MAX){
+    state.sawSpawnTimer = 0;
+    saws.push(spawnSaw());
+  }
+}
+
+function draw(){
+  ctx2d.clearRect(0,0,state.width,state.height);
+
+  ctx2d.strokeStyle = 'rgba(0,255,240,0.05)';
+  ctx2d.lineWidth = 1;
+  for(let gx=0; gx<state.width; gx+=36){
+    ctx2d.beginPath(); ctx2d.moveTo(gx,0); ctx2d.lineTo(gx,state.height); ctx2d.stroke();
+  }
+
+  // Monedas
+  for(const c of coins){
+    const glow = 6 + Math.sin(c.pulse)*3;
+    ctx2d.save();
+    ctx2d.shadowColor = '#ffe94a';
+    ctx2d.shadowBlur = glow*2.5;
+    ctx2d.fillStyle = '#ffe94a';
+    ctx2d.beginPath();
+    ctx2d.arc(c.x, c.y, c.r, 0, Math.PI*2);
+    ctx2d.fill();
+    ctx2d.restore();
+  }
+
+  // Súper poder (escudo) — visual distinto: hexágono blanco/cian pulsante + emoji
+  if(powerup){
+    const nearExpiry = powerup.life > POWERUP_LIFETIME - 2.5;
+    const flicker = nearExpiry ? (Math.sin(powerup.life*14) > 0) : true;
+    if(flicker){
+      ctx2d.save();
+      ctx2d.translate(powerup.x, powerup.y);
+      ctx2d.shadowColor = '#e8fbff';
+      ctx2d.shadowBlur = 20 + Math.sin(powerup.pulse)*6;
+      ctx2d.fillStyle = 'rgba(232,251,255,0.85)';
+      ctx2d.strokeStyle = '#00fff0';
+      ctx2d.lineWidth = 2;
+      ctx2d.beginPath();
+      for(let i=0;i<6;i++){
+        const ang = (Math.PI/3)*i - Math.PI/2;
+        const px = Math.cos(ang)*powerup.r, py = Math.sin(ang)*powerup.r;
+        if(i===0) ctx2d.moveTo(px,py); else ctx2d.lineTo(px,py);
+      }
+      ctx2d.closePath();
+      ctx2d.fill();
+      ctx2d.stroke();
+      ctx2d.font = `${Math.round(powerup.r*1.3)}px serif`;
+      ctx2d.textAlign = 'center';
+      ctx2d.textBaseline = 'middle';
+      ctx2d.fillText('🛡️', 0, 1);
+      ctx2d.restore();
+    }
+  }
+
+  // Sierras (polígono dentado giratorio)
+  for(const s of saws){
+    ctx2d.save();
+    ctx2d.translate(s.x, s.y);
+    ctx2d.rotate(s.rotation);
+    ctx2d.shadowColor = '#ff2d55';
+    ctx2d.shadowBlur = 16;
+    ctx2d.fillStyle = '#ff2d55';
+    ctx2d.beginPath();
+    const spikes = 8;
+    for(let i=0;i<spikes*2;i++){
+      const rad = i%2===0 ? s.r : s.r*0.55;
+      const ang = (Math.PI/spikes)*i;
+      ctx2d.lineTo(Math.cos(ang)*rad, Math.sin(ang)*rad);
+    }
+    ctx2d.closePath();
+    ctx2d.fill();
+    ctx2d.restore();
+  }
+
+  // Aura de escudo alrededor del jugador (dibujada antes para quedar detrás)
+  if(state.shieldActive){
+    const nearExpiry = state.shieldTimer < 1.5;
+    const flicker = nearExpiry ? (Math.sin(state.elapsedSec*20) > 0) : true;
+    if(flicker){
+      ctx2d.save();
+      ctx2d.strokeStyle = 'rgba(232,251,255,0.9)';
+      ctx2d.lineWidth = 3;
+      ctx2d.shadowColor = '#00fff0';
+      ctx2d.shadowBlur = 18;
+      ctx2d.beginPath();
+      ctx2d.arc(player.x, player.y, player.r + 8 + Math.sin(state.elapsedSec*8)*2, 0, Math.PI*2);
+      ctx2d.stroke();
+      ctx2d.restore();
+    }
+  }
+
+  // Jugador — círculo con aura de color + carita de animal (emoji, sin imágenes externas)
+  const skin = SKINS[selectedSkin];
+  ctx2d.save();
+  ctx2d.shadowColor = skin.color;
+  ctx2d.shadowBlur = state.magnetActive ? 34 : 16;
+  ctx2d.fillStyle = skin.color;
+  ctx2d.beginPath();
+  ctx2d.arc(player.x, player.y, player.r, 0, Math.PI*2);
+  ctx2d.fill();
+  ctx2d.restore();
+
+  ctx2d.save();
+  ctx2d.font = `${Math.round(player.r*1.5)}px serif`;
+  ctx2d.textAlign = 'center';
+  ctx2d.textBaseline = 'middle';
+  ctx2d.fillText(skin.emoji, player.x, player.y+1);
+  ctx2d.restore();
+
+  // Anillo del imán activo
+  if(state.magnetActive){
+    ctx2d.save();
+    ctx2d.strokeStyle = 'rgba(255,46,224,0.5)';
+    ctx2d.lineWidth = 2;
+    ctx2d.beginPath();
+    ctx2d.arc(player.x, player.y, player.r + 10 + Math.sin(state.elapsedSec*10)*4, 0, Math.PI*2);
+    ctx2d.stroke();
+    ctx2d.restore();
+  }
+}
+
+function updateScoreDisplay(){
+  document.getElementById('scoreDisplay').textContent =
+    (I18N[currentLang].scorePrefix || '') + state.score;
+}
+function updateLevelDisplay(){
+  document.getElementById('levelDisplay').textContent =
+    (I18N[currentLang].levelLabel || 'NIVEL ') + state.level;
+}
+function updateShieldDisplay(){
+  const el = document.getElementById('shieldIndicator');
+  if(state.shieldActive){
+    el.textContent = (I18N[currentLang].shieldLabel || '🛡️ ') + state.shieldTimer.toFixed(1) + 's';
+    el.classList.add('show');
+  } else {
+    el.classList.remove('show');
+  }
+}
+
+/* ---------- Subida de nivel (automática, no bloqueante) ---------- */
+let toastTimeoutId = null;
+function handleLevelUp(){
+  const previousMaxLevel = unlockedMaxLevel;
+  state.level += 1;
+  state.sawSpeedMultiplier *= 1.1;              // las sierras se vuelven más rápidas
+  if(saws.length < SAW_COUNT_MAX) saws.push(spawnSaw()); // y más numerosas
+  unlockedMaxLevel = Math.max(unlockedMaxLevel, state.level);
+
+  AudioEngine.sfxLevelUp();
+  updateLevelDisplay();
+
+  const justUnlocked = SKINS.some(s => s.reqType==='level' && s.reqValue > previousMaxLevel && s.reqValue <= unlockedMaxLevel);
+  showLevelToast(state.level, justUnlocked);
+}
+
+function showLevelToast(level, unlocked){
+  const dict = I18N[currentLang];
+  const toast = document.getElementById('levelToast');
+  toast.innerHTML = dict.levelToastMain.replace('{n}', level) +
+    (unlocked ? `<span class="toast-sub">${dict.newSkinUnlocked}</span>` : '');
+  toast.classList.add('show');
+  if(toastTimeoutId) clearTimeout(toastTimeoutId);
+  toastTimeoutId = setTimeout(()=>{ toast.classList.remove('show'); }, 1600);
+}
+
+/* ---------- Transiciones de pantalla ---------- */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+
+function startGame(){
+  AudioEngine.start();
+  showScreen('gameScreen');
+  resetGame();
+  state.running = true;
+  lastTime = performance.now();
+  requestAnimationFrame(gameLoop);
+}
+
+function endGame(){
+  state.running = false;
+  sessionBestScore = Math.max(sessionBestScore, state.score);
+  AudioEngine.sfxGameOver();
+  document.getElementById('finalScoreValue').textContent = state.score;
+  document.getElementById('gameOverScreen').classList.remove('hidden');
+}
+
+/* ---------- 6) EVENTOS DE INTERFAZ ---------- */
+document.getElementById('btnStart').addEventListener('click', startGame);
+
+document.getElementById('btnRestart').addEventListener('click', ()=>{
+  document.getElementById('gameOverScreen').classList.add('hidden');
+  startGame();
+});
+
+document.getElementById('btnMainMenu').addEventListener('click', ()=>{
+  document.getElementById('gameOverScreen').classList.add('hidden');
+  state.running = false;
+  showScreen('startMenu');
+});
+
+// --- Cómo Jugar ---
+document.getElementById('btnHowTo').addEventListener('click', ()=>{
+  document.getElementById('howToModal').classList.remove('hidden');
+});
+document.getElementById('btnCloseHowTo').addEventListener('click', ()=>{
+  document.getElementById('howToModal').classList.add('hidden');
+});
+
+// --- Personalizar: genera las skins con bloqueo progresivo y su requisito exacto ---
+function renderSkinOptions(){
+  const container = document.getElementById('skinOptions');
+  container.innerHTML = '';
+  SKINS.forEach((skin, idx)=>{
+    const locked = !isSkinUnlocked(skin);
+
+    const option = document.createElement('div');
+    option.className = 'skin-option';
+
+    const swatch = document.createElement('div');
+    swatch.className = 'skin-swatch' + (idx===selectedSkin && !locked ? ' selected':'') + (locked ? ' locked':'');
+    swatch.style.background = skin.color;
+    swatch.style.color = skin.color;
+    swatch.textContent = skin.emoji;
+
+    const label = document.createElement('div');
+    label.className = 'skin-req-label';
+
+    if(locked){
+      const badge = document.createElement('div');
+      badge.className = 'lock-badge';
+      badge.textContent = '🔒';
+      swatch.appendChild(badge);
+      label.textContent = skinReqLabel(skin);
+      // resalta en amarillo cuando está cerca de cumplirse (80% o más del requisito)
+      const cur = skin.reqType==='level' ? unlockedMaxLevel : sessionBestScore;
+      if(cur / skin.reqValue >= 0.8) label.classList.add('close');
+    } else {
+      swatch.addEventListener('click', ()=>{
+        selectedSkin = idx;
+        renderSkinOptions();
+      });
+    }
+
+    option.appendChild(swatch);
+    option.appendChild(label);
+    container.appendChild(option);
+  });
+}
+
+document.getElementById('btnCustomize').addEventListener('click', ()=>{
+  renderSkinOptions();
+  document.getElementById('customizeModal').classList.remove('hidden');
+});
+document.getElementById('btnCloseCustomize').addEventListener('click', ()=>{
+  document.getElementById('customizeModal').classList.add('hidden');
+});
+
+// --- Configuración ---
+document.getElementById('btnSettings').addEventListener('click', ()=>{
+  document.getElementById('settingsModal').classList.remove('hidden');
+});
+document.getElementById('btnCloseSettings').addEventListener('click', ()=>{
+  document.getElementById('settingsModal').classList.add('hidden');
+});
+document.getElementById('musicSelect').addEventListener('change', (e)=>{
+  AudioEngine.setTrack(parseInt(e.target.value,10));
+});
+function updateMuteButtonLabel(){
+  const btn = document.getElementById('btnMute');
+  const dict = I18N[currentLang];
+  btn.textContent = AudioEngine.isMuted() ? dict.muteOn : dict.muteOff;
+  btn.classList.toggle('is-muted', AudioEngine.isMuted());
+}
+document.getElementById('btnMute').addEventListener('click', ()=>{
+  AudioEngine.toggleMute();
+  updateMuteButtonLabel();
+});
+document.getElementById('langSelect').addEventListener('change', (e)=>{
+  applyLanguage(e.target.value);
+});
+
+// --- Controles de teclado ---
+window.addEventListener('keydown', (e)=>{
+  switch(e.code){
+    case 'ArrowUp': case 'KeyW': state.keys.up = true; break;
+    case 'ArrowDown': case 'KeyS': state.keys.down = true; break;
+    case 'ArrowLeft': case 'KeyA': state.keys.left = true; break;
+    case 'ArrowRight': case 'KeyD': state.keys.right = true; break;
+    case 'Space':
+      e.preventDefault();
+      if(!state.magnetActive && state.running) AudioEngine.sfxMagnetOn();
+      state.magnetActive = true;
+      document.getElementById('magnetIndicator').classList.add('active');
+      break;
+  }
+});
+window.addEventListener('keyup', (e)=>{
+  switch(e.code){
+    case 'ArrowUp': case 'KeyW': state.keys.up = false; break;
+    case 'ArrowDown': case 'KeyS': state.keys.down = false; break;
+    case 'ArrowLeft': case 'KeyA': state.keys.left = false; break;
+    case 'ArrowRight': case 'KeyD': state.keys.right = false; break;
+    case 'Space':
+      state.magnetActive = false;
+      document.getElementById('magnetIndicator').classList.remove('active');
+      break;
+  }
+});
+
+// --- Botón de imán táctil (móvil) ---
+const magnetBtn = document.getElementById('magnetButton');
+function magnetPress(e){
+  e.preventDefault();
+  if(!state.magnetActive && state.running) AudioEngine.sfxMagnetOn();
+  state.magnetActive = true;
+  magnetBtn.classList.add('pressed');
+  document.getElementById('magnetIndicator').classList.add('active');
+}
+function magnetRelease(e){
+  e.preventDefault();
+  state.magnetActive = false;
+  magnetBtn.classList.remove('pressed');
+  document.getElementById('magnetIndicator').classList.remove('active');
+}
+magnetBtn.addEventListener('pointerdown', magnetPress);
+magnetBtn.addEventListener('pointerup', magnetRelease);
+magnetBtn.addEventListener('pointerleave', magnetRelease);
+
+// --- Redimensionado responsivo ---
+window.addEventListener('resize', ()=>{
+  if(document.getElementById('gameScreen').classList.contains('hidden')) return;
+  const oldW = state.width, oldH = state.height;
+  resizeCanvas();
+  const sx = state.width/oldW, sy = state.height/oldH;
+  player.x *= sx; player.y *= sy;
+  coins.forEach(c=>{ c.x*=sx; c.y*=sy; });
+  saws.forEach(s=>{ s.x*=sx; s.y*=sy; });
+  if(powerup){ powerup.x*=sx; powerup.y*=sy; }
+});
+
+/* ---------- Inicialización ---------- */
+applyLanguage('es');
+resizeCanvas();
+</script>
+</body>
+</html>
